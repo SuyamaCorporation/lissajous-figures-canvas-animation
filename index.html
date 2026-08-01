@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>リサジュー図形インタラクティブCanvas</title>
+  <script src="https://cdn.tailwindcss.com">
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+</script>
+  <style>
+    body { background: #0a0a1a; color: #e0e0ff; }
+    canvas { display: block; }
+    input[type=range] { accent-color: #818cf8; }
+    .panel { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); }
+    .preset-btn { transition: all 0.2s; }
+    .preset-btn:hover { transform: scale(1.05); }
+    .preset-btn.active { background: #4f46e5; border-color: #818cf8; }
+    .value-badge { font-family: 'Courier New', monospace; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-6 px-4">
+  <h1 class="text-3xl font-bold mb-2 text-indigo-300">リサジュー図形インタラクティブCanvas</h1>
+  <p class="text-sm text-gray-400 mb-6">X/Y周波数・位相差・減衰率を操作してリサジュー曲線をリアルタイム描画</p>
+
+  <div class="flex flex-col lg:flex-row gap-6 w-full max-w-6xl">
+    <!-- Canvas -->
+    <div class="flex-1 flex flex-col items-center">
+      <div class="panel rounded-xl p-3 w-full max-w-xl">
+        <canvas id="lissajousCanvas" width="520" height="520"
+          class="rounded-lg w-full" style="background:#040414;"
+          aria-label="リサジュー曲線描画キャンバス"></canvas>
+      </div>
+      <!-- Current parameters display -->
+      <div class="panel rounded-xl p-4 mt-4 w-full max-w-xl grid grid-cols-3 gap-3 text-center">
+        <div>
+          <div class="text-xs text-gray-400">X周波数</div>
+          <div id="dispFx" class="value-badge text-xl text-indigo-300 font-bold">2</div>
+        </div>
+        <div>
+          <div class="text-xs text-gray-400">Y周波数</div>
+          <div id="dispFy" class="value-badge text-xl text-green-300 font-bold">3</div>
+        </div>
+        <div>
+          <div class="text-xs text-gray-400">位相差 δ</div>
+          <div id="dispDelta" class="value-badge text-xl text-yellow-300 font-bold">0.00π</div>
+        </div>
+        <div>
+          <div class="text-xs text-gray-400">減衰率</div>
+          <div id="dispDecay" class="value-badge text-xl text-pink-300 font-bold">0.000</div>
+        </div>
+        <div>
+          <div class="text-xs text-gray-400">描画速度</div>
+          <div id="dispSpeed" class="value-badge text-xl text-cyan-300 font-bold">1.0×</div>
+        </div>
+        <div>
+          <div class="text-xs text-gray-400">アニメ</div>
+          <div id="dispAnim" class="value-badge text-xl text-orange-300 font-bold">ON</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="w-full lg:w-80 flex flex-col gap-4">
+      <!-- Presets -->
+      <div class="panel rounded-xl p-4">
+        <h2 class="text-sm font-semibold text-indigo-300 mb-3">プリセットパターン</h2>
+        <div class="grid grid-cols-3 gap-2">
+          <button class="preset-btn panel rounded-lg py-2 px-1 text-xs text-center border border-transparent"
+            data-fx="1" data-fy="1" data-delta="0" aria-label="プリセット 1:1">
+            <div class="text-indigo-300 font-bold">1:1</div>
+            <div class="text-gray-500">円/楕円</div>
+          </button>
+          <button class="preset-btn panel rounded-lg py-2 px-1 text-xs text-center border border-transparent"
+            data-fx="1" data-fy="2" data-delta="0.5" aria-label="プリセット 1:2">
+            <div class="text-green-300 font-bold">1:2</div>
+            <div class="text-gray-500">8の字</div>
+          </button>
+          <button class="preset-btn panel rounded-lg py-2 px-1 text-xs text-center border border-transparent"
+            data-fx="2" data-fy="3" data-delta="0.5" aria-label="プリセット 2:3">
+            <div class="text-yellow-300 font-bold">2:3</div>
+            <div class="text-gray-500">クローバー</div>
+          </button>
+          <button class="preset-btn panel rounded-lg py-2 px-1 text-xs text-center border border-transparent"
+            data-fx="3" data-fy="4" data-delta="0.25" aria-label="プリセット 3:4">
+            <div class="text-pink-300 font-bold">3:4</div>
+            <div class="text-gray-500">複雑</div>
+          </button>
+          <button class="preset-btn panel rounded-lg py-2 px-1 text-xs text-center border border-transparent"
+            data-fx="3" data-fy="5" data-delta="0.5" aria-label="プリセット 3:5">
+            <div class="text-cyan-300 font-bold">3:5</div>
+            <div class="text-gray-500">星形</div>
+          </button>
+          <button class="preset-btn panel rounded-lg py-2 px-1 text-xs text-center border border-transparent"
+            data-fx="5" data-fy="6" data-delta="0.25" aria-label="プリセット 5:6">
+            <div class="text-orange-300 font-bold">5:6</div>
+            <div class="text-gray-500">精密</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Frequency Controls -->
+      <div class="panel rounded-xl p-4 space-y-4">
+        <h2 class="text-sm font-semibold text-indigo-300 mb-1">周波数・位相設定</h2>
+
+        <div>
+          <label class="flex justify-between text-xs mb-1">
+            <span class="text-gray-300">X周波数 (fx)</span>
+            <span id="lblFx" class="text-indigo-300 font-bold value-badge">2</span>
+          </label>
+          <input type="range" id="slFx" min="1" max="9" step="1" value="2"
+            class="w-full h-2 rounded-lg" aria-label="X周波数スライダー">
+        </div>
+
+        <div>
+          <label class="flex justify-between text-xs mb-1">
+            <span class="text-gray-300">Y周波数 (fy)</span>
+            <span id="lblFy" class="text-green-300 font-bold value-badge">3</span>
+          </label>
+          <input type="range" id="slFy" min="1" max="9" step="1" value="3"
+            class="w-full h-2 rounded-lg" aria-label="Y周波数スライダー">
+        </div>
+
+        <div>
+          <label class="flex justify-between text-xs mb-1">
+            <span class="text-gray-300">初期位相差 δ (×π)</span>
+            <span id="lblDelta" class="text-yellow-300 font-bold value-badge">0.50</span>
+          </label>
+          <input type="range" id="slDelta" min="0" max="2" step="0.05" value="0.5"
+            class="w-full h-2 rounded-lg" aria-label="位相差スライダー">
+        </div>
+      </div>
+
+      <!-- Animation Controls -->
+      <div class="panel rounded-xl p-4 space-y-4">
+        <h2 class="text-sm font-semibold text-indigo-300 mb-1">アニメーション設定</h2>
+
+        <div>
+          <label class="flex justify-between text-xs mb-1">
+            <span class="text-gray-300">減衰率</span>
+            <span id="lblDecay" class="text-pink-300 font-bold value-badge">0.000</span>
+          </label>
+          <input type="range" id="slDecay" min="0" max="0.015" step="0.001" value="0"
+            class="w-full h-2 rounded-lg" aria-label="減衰率スライダー">
+        </div>
+
+        <div>
+          <label class="flex justify-between text-xs mb-1">
+            <span class="text-gray-300">描画速度</span>
+            <span id="lblSpeed" class="text-cyan-300 font-bold value-badge">1.0×</span>
+          </label>
+          <input type="range" id="slSpeed" min="0.1" max="5" step="0.1" value="1"
+            class="w-full h-2 rounded-lg" aria-label="描画速度スライダー">
+        </div>
+
+        <div class="flex gap-3">
+          <button id="btnToggleAnim"
+            class="flex-1 py-2 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 transition-colors"
+            aria-label="アニメーション開始/停止">一時停止</button>
+          <button id="btnReset"
+            class="flex-1 py-2 rounded-lg text-sm font-semibold bg-gray-700 hover:bg-gray-600 transition-colors"
+            aria-label="アニメーションリセット">リセット</button>
+        </div>
+      </div>
+
+      <!-- Appearance Controls -->
+      <div class="panel rounded-xl p-4 space-y-4">
+        <h2 class="text-sm font-semibold text-indigo-300 mb-1">外観設定</h2>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-gray-300 block mb-1">線の色</label>
+            <input type="color" id="lineColor" value="#818cf8"
+              class="w-full h-9 rounded cursor-pointer bg-transparent border-none"
+              aria-label="線の色選択">
+          </div>
+          <div>
+            <label class="text-xs text-gray-300 block mb-1">背景色</label>
+            <input type="color" id="bgColor" value="#040414"
+              class="w-full h-9 rounded cursor-pointer bg-transparent border-none"
+              aria-label="背景色選択">
+          </div>
+        </div>
+
+        <div>
+          <label class="flex justify-between text-xs mb-1">
+            <span class="text-gray-300">線幅</span>
+            <span id="lblLineWidth" class="text-indigo-300 font-bold value-badge">2px</span>
+          </label>
+          <input type="range" id="slLineWidth" min="0.5" max="8" step="0.5" value="2"
+            class="w-full h-2 rounded-lg" aria-label="線幅スライダー">
+        </div>
+
+        <div class="flex items-center gap-3">
+          <input type="checkbox" id="chkTrail" checked
+            class="w-4 h-4 rounded" aria-label="残像エフェクト">
+          <label for="chkTrail" class="text-xs text-gray-300 cursor-pointer">残像エフェクト（フェードアウト）</label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Formula display -->
+  <div class="panel rounded-xl p-4 mt-4 w-full max-w-6xl">
+    <div class="text-center">
+      <span class="text-xs text-gray-400">x(t) = A · e^(-γt) · sin(fx·t + δ) &nbsp;&nbsp; y(t) = A · e^(-γt) · sin(fy·t) &nbsp;&nbsp; δ = </span>
+      <span id="formulaDelta" class="text-yellow-300 font-bold value-badge text-sm">0.50π + Δt</span>
+      <span class="text-xs text-gray-400"> (アニメーション中は位相差が時間変化)</span>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('lissajousCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // State
+    let params = {
+      fx: 2, fy: 3,
+      delta: Math.PI / 2,
+      decay: 0,
+      speed: 1,
+      lineColor: '#818cf8',
+      bgColor: '#040414',
+      lineWidth: 2,
+      trail: true,
+      animating: true
+    };
+
+    let animDelta = params.delta;
+    let animId = null;
+    let lastTime = null;
+    let time = 0;
+
+    // Controls wiring
+    const slFx = document.getElementById('slFx');
+    const slFy = document.getElementById('slFy');
+    const slDelta = document.getElementById('slDelta');
+    const slDecay = document.getElementById('slDecay');
+    const slSpeed = document.getElementById('slSpeed');
+    const slLineWidth = document.getElementById('slLineWidth');
+    const lineColorInput = document.getElementById('lineColor');
+    const bgColorInput = document.getElementById('bgColor');
+    const chkTrail = document.getElementById('chkTrail');
+    const btnToggle = document.getElementById('btnToggleAnim');
+    const btnReset = document.getElementById('btnReset');
+
+    function updateLabels() {
+      document.getElementById('lblFx').textContent = params.fx;
+      document.getElementById('lblFy').textContent = params.fy;
+      document.getElementById('lblDelta').textContent = (slDelta.value * 1).toFixed(2);
+      document.getElementById('lblDecay').textContent = params.decay.toFixed(3);
+      document.getElementById('lblSpeed').textContent = params.speed.toFixed(1) + '×';
+      document.getElementById('lblLineWidth').textContent = params.lineWidth + 'px';
+
+      document.getElementById('dispFx').textContent = params.fx;
+      document.getElementById('dispFy').textContent = params.fy;
+      document.getElementById('dispDelta').textContent = (animDelta / Math.PI).toFixed(2) + 'π';
+      document.getElementById('dispDecay').textContent = params.decay.toFixed(3);
+      document.getElementById('dispSpeed').textContent = params.speed.toFixed(1) + '×';
+      document.getElementById('dispAnim').textContent = params.animating ? 'ON' : 'OFF';
+      document.getElementById('formulaDelta').textContent =
+        (params.delta / Math.PI).toFixed(2) + 'π + Δt';
+    }
+
+    slFx.addEventListener('input', () => { params.fx = parseInt(slFx.value); updateLabels(); });
+    slFy.addEventListener('input', () => { params.fy = parseInt(slFy.value); updateLabels(); });
+    slDelta.addEventListener('input', () => {
+      params.delta = parseFloat(slDelta.value) * Math.PI;
+      animDelta = params.delta;
+      updateLabels();
+    });
+    slDecay.addEventListener('input', () => { params.decay = parseFloat(slDecay.value); updateLabels(); });
+    slSpeed.addEventListener('input', () => { params.speed = parseFloat(slSpeed.value); updateLabels(); });
+    slLineWidth.addEventListener('input', () => { params.lineWidth = parseFloat(slLineWidth.value); updateLabels(); });
+    lineColorInput.addEventListener('input', () => { params.lineColor = lineColorInput.value; });
+    bgColorInput.addEventListener('input', () => { params.bgColor = bgColorInput.value; });
+    chkTrail.addEventListener('change', () => { params.trail = chkTrail.checked; });
+
+    btnToggle.addEventListener('click', () => {
+      params.animating = !params.animating;
+      btnToggle.textContent = params.animating ? '一時停止' : '再開';
+      updateLabels();
+    });
+
+    btnReset.addEventListener('click', () => {
+      time = 0;
+      animDelta = params.delta;
+      clearCanvas();
+    });
+
+    // Preset buttons
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        params.fx = parseInt(btn.dataset.fx);
+        params.fy = parseInt(btn.dataset.fy);
+        params.delta = parseFloat(btn.dataset.delta) * Math.PI;
+        animDelta = params.delta;
+
+        slFx.value = params.fx;
+        slFy.value = params.fy;
+        slDelta.value = btn.dataset.delta;
+
+        time = 0;
+        clearCanvas();
+        updateLabels();
+      });
+    });
+
+    function clearCanvas() {
+      ctx.fillStyle = params.bgColor;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function drawLissajous(currentDelta, decayAmt) {
+      const W = canvas.width;
+      const H = canvas.height;
+      const cx = W / 2;
+      const cy = H / 2;
+      const A = W * 0.44;
+
+      const steps = 2000;
+      const tMax = Math.PI * 2 * params.fx * params.fy;
+
+      ctx.beginPath();
+      ctx.strokeStyle = params.lineColor;
+      ctx.lineWidth = params.lineWidth;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      for (let i = 0; i <= steps; i++) {
+        const t = (i / steps) * tMax;
+        const decay = Math.exp(-decayAmt * t);
+        const x = cx + A * decay * Math.sin(params.fx * t + currentDelta);
+        const y = cy + A * decay * Math.sin(params.fy * t);
+
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    function drawGrid() {
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.strokeStyle = 'rgba(100,100,180,0.15)';
+      ctx.lineWidth = 0.5;
+
+      // Cross hairs
+      ctx.beginPath();
+      ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H);
+      ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2);
+      ctx.stroke();
+
+      // Circle guides
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, W * 0.44, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Moving dot
+    function drawDot(currentDelta, decayAmt) {
+      const W = canvas.width;
+      const H = canvas.height;
+      const cx = W / 2;
+      const cy = H / 2;
+      const A = W * 0.44;
+      const t = time * 0.5;
+      const decay = Math.exp(-decayAmt * t);
+
+      const x = cx + A * decay * Math.sin(params.fx * t + currentDelta);
+      const y = cy + A * decay * Math.sin(params.fy * t);
+
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = params.lineColor;
+      ctx.fill();
+    }
+
+    function render(ts) {
+      if (!lastTime) lastTime = ts;
+      const dt = (ts - lastTime) / 1000;
+      lastTime = ts;
+
+      if (params.animating) {
+        time += dt * params.speed;
+        animDelta = params.delta + time * 0.3;
+      }
+
+      if (params.trail) {
+        ctx.fillStyle = params.bgColor + 'CC';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      } else {
+        ctx.fillStyle = params.bgColor;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      drawGrid();
+      drawLissajous(animDelta, params.decay);
+      drawDot(animDelta, params.decay);
+
+      document.getElementById('dispDelta').textContent = (animDelta / Math.PI % 2).toFixed(2) + 'π';
+      document.getElementById('dispAnim').textContent = params.animating ? 'ON' : 'OFF';
+
+      animId = requestAnimationFrame(render);
+    }
+
+    // Init
+    updateLabels();
+    clearCanvas();
+    animId = requestAnimationFrame(render);
+  </script>
+</body>
+</html>
